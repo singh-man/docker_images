@@ -1,0 +1,84 @@
+version: '3.8'
+
+networks: 
+    qib-16:
+
+volumes: 
+    qib-16:
+
+services: 
+    db:
+        image: postgres:13.3-alpine
+        environment: 
+            POSTGRES_DB: dibdb
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: password
+            POSTGRES_ROOT_PASSWORD: root_password
+        volumes: 
+            - qib-16:/var/lib/postgresql/data
+        ports: 
+            - "5433:5432"
+        networks:
+            - qib-16 
+
+    qib:
+        build: 
+            context: ./qib-keycloak-16/server-dist/target/keycloak-server-postgres
+            dockerfile: C:\Users\MSingh\dev\qib-16-Dockerfile
+        # Overrides image cmd
+        # command: ["sh", "-c", "/opt/jboss/keycloak/bin/standalone.sh -b=0.0.0.0 -bmanagement=0.0.0.0 -c standalone.xml --debug *:8787"]
+        # command: ["-b=0.0.0.0", "-bmanagement=0.0.0.0", "-c", "standalone.xml", "--debug", "-Dkeycloak.migration.action=import", "-Dkeycloak.migration.provider=singleFile", "-Dkeycloak.migration.file=/opt/jboss/keycloak/keycloak-exported-data.json" ]
+        # command: ["-b=0.0.0.0", "-bmanagement=0.0.0.0", "-c", "standalone.xml", "--debug", "-Dkeycloak.migration.action=export", "-Dkeycloak.migration.usersExportStrategy=SKIP", "-Dkeycloak.migration.provider=dir", "-Dkeycloak.migration.file=/opt/jboss/" ]
+        image: qib-16-i
+        deploy:
+            resources:
+                limits:
+                    memory: 2048M            
+        depends_on: 
+            - db
+        ports:
+            - 443:8443 
+            - 8787:8787 
+            - 9990:9990
+            - 8080:8080
+        environment:
+            KEYCLOAK_LOGLEVEL: DEBUG
+            POSTGRES_PORT_5432_TCP_ADDR: db
+            POSTGRES_DATABASE: dibdb 
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: password 
+            POSTGRES_PORT_5432_TCP_PORT: 5432
+            KEYCLOAK_USER: mani
+            KEYCLOAK_PASSWORD: mani
+            DEBUG: "true"
+            DEBUG_PORT: '*:8787'
+            CBAS_CONFIG: /opt/jboss/keycloak/config/cbas.config # Referred in standalon.xml like files
+        volumes: 
+            - ~/dev/config:/opt/jboss/keycloak/config
+            # - ~/dev/dibv2-configuration/beanstalk/dev/config:/opt/jboss/keycloak/config # This doesn't work on ubuntu
+            - ~/dev/qib-keycloak-16/server-dist/target/jboss-modules/com/dell/software/casino/dib:/opt/jboss/keycloak/modules/system/layers/keycloak/com/dell/software/casino/dib
+        networks: 
+            - qib-16
+
+    web:
+        image: nginx:stable-alpine
+        environment: 
+            NGINX_HOST: dib-demo.dev.quest.com/dev
+        depends_on: 
+            - qib
+        volumes: 
+            - ~/dev/qib-apps/demo/ms-token/:/usr/share/nginx/html:ro
+        ports: 
+            - "8081:80"
+
+
+## DB setup
+#docker-compose -f ../qib-16.yml run --rm -p 5433:5432 db
+#psql -U postgres -h localhost -d dibdb -p 5433
+#pg_dump -Fc -U postgres -h <host> -p 5433 dibdb > a.bak # -Fc is compressed format.
+#pg_restore -h localhost -U postgres -d dibdb -p 5433 dev-6.bak
+
+## Compile and complete env up.
+#mvn clean install -Dmaven.test.skip
+#mvn clean install -DskipTests
+#docker-compose -f ../qib-16.yml down || true && docker rmi qib-16-i || true && docker-compose -f ../qib-16.yml up
