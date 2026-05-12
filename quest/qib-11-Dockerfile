@@ -23,22 +23,28 @@ USER jboss
 # Clear entrypoint coming from base image to have flexibility for CMD in Dockerrun.aws.json
 ENTRYPOINT []
 
-#Manish - db customization and creating entrypoint/cmd to run this image
-RUN /opt/jboss/keycloak/bin/add-user-keycloak.sh -u mani -p mani
-RUN /opt/jboss/keycloak/bin/add-user.sh admin Admin123$ --silent
+# Create users at container startup from environment variables so credentials
+# are not baked into image layers.
 ENV POSTGRES_PORT_5432_TCP_ADDR=host.docker.internal POSTGRES_PORT_5432_TCP_PORT=5432
 #Below represent what we have in AWS but with debug
-CMD ["sh", "-c", "/opt/jboss/keycloak/bin/standalone.sh -b=0.0.0.0 -bmanagement=0.0.0.0 -c standalone.xml"]
+CMD set -e; \
+    if [ -n "${KEYCLOAK_USER:-}" ] && [ -n "${KEYCLOAK_PASSWORD:-}" ]; then \
+        /opt/jboss/keycloak/bin/add-user-keycloak.sh -u "$KEYCLOAK_USER" -p "$KEYCLOAK_PASSWORD"; \
+    fi; \
+    if [ -n "${KEYCLOAK_MANAGEMENT_USER:-}" ] && [ -n "${KEYCLOAK_MANAGEMENT_PASSWORD:-}" ]; then \
+        /opt/jboss/keycloak/bin/add-user.sh "$KEYCLOAK_MANAGEMENT_USER" "$KEYCLOAK_MANAGEMENT_PASSWORD" --silent; \
+    fi; \
+    exec /opt/jboss/keycloak/bin/standalone.sh -b=${KEYCLOAK_BIND:-0.0.0.0} -bmanagement=${KEYCLOAK_MANAGEMENT_BIND:-127.0.0.1} -c standalone.xml
 #Below is with docker hub keycloak entrypoint
 #ENTRYPOINT [ "/opt/jboss/tools/docker-entrypoint.sh" ]
-#CMD ["-b=0.0.0.0", "-bmanagement=0.0.0.0", "-c", "standalone.xml", "--debug *:8787"]
+#CMD ["-b=0.0.0.0", "-bmanagement=127.0.0.1", "-c", "standalone.xml", "--debug 127.0.0.1:8787"]
 
 
 ### How to run QIB-11 with postgres and use host.docker.internal for db addr if connecting to AWS RDS with port as opened for SSH tunnel
 ### Db start only
-#docker run --rm --name qib-11-db -d --net qib-11 -p 5433:5432 \
+#docker run --rm --name qib-11-db -d --net qib-11 -p 127.0.0.1:5433:5432 \
 #-v qib-11:/var/lib/postgresql/data \
-#-e POSTGRES_DB=dibdb -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=password \
+#-e POSTGRES_DB=dibdb -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=<set-at-runtime> \
 #postgres:12.5-alpine
 
 ### compile and image build
@@ -46,12 +52,12 @@ CMD ["sh", "-c", "/opt/jboss/keycloak/bin/standalone.sh -b=0.0.0.0 -bmanagement=
 
 ### QIB-11 container run
 #docker run --rm --name qib-11-server --net qib-11 \
-#-p 8080:8080 -p 443:8443 -p 8787:8787 -p 9990:9990 \
-#-e POSTGRES_PORT_5432_TCP_ADDR=qib-11-db -e POSTGRES_DATABASE=dibdb -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=password \
+#-p 127.0.0.1:8080:8080 -p 127.0.0.1:443:8443 -p 127.0.0.1:8787:8787 -p 127.0.0.1:9990:9990 \
+#-e POSTGRES_PORT_5432_TCP_ADDR=qib-11-db -e POSTGRES_DATABASE=dibdb -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=<set-at-runtime> \
 #-v C:/dev/dibv2-configuration/beanstalk/dev/config:/opt/jboss/keycloak/config \
 #-v C:/dev/dibv2/server-dist/target/jboss-modules/com/dell/software/casino/dib:/opt/jboss/keycloak/modules/system/layers/keycloak/com/dell/software/casino/dib \
 #qib-11-i \
-#./opt/jboss/keycloak/bin/standalone.sh -b=0.0.0.0 -bmanagement=0.0.0.0 -c standalone.xml --debug *:8787
+#./opt/jboss/keycloak/bin/standalone.sh -b=0.0.0.0 -bmanagement=127.0.0.1 -c standalone.xml --debug 127.0.0.1:8787
 
 
 #microdnf install procps
@@ -59,11 +65,11 @@ CMD ["sh", "-c", "/opt/jboss/keycloak/bin/standalone.sh -b=0.0.0.0 -bmanagement=
 #&& microdnf clean all
 #microdnf install findutils
 
-#docker run --rm --name k11 --net q11p125n -p 8080:8080 -p 9990:9990 -p 8787:8787 \
-#-e KEYCLOAK_USER=mani -e KEYCLOAK_PASSWORD=mani \
+#docker run --rm --name k11 --net q11p125n -p 127.0.0.1:8080:8080 -p 127.0.0.1:9990:9990 -p 127.0.0.1:8787:8787 \
+#-e KEYCLOAK_USER=<set-at-runtime> -e KEYCLOAK_PASSWORD=<set-at-runtime> \
 #-e DB_VENDOR=postgres \
-#-e DB_ADDR=q11p125db -e DB_DATABASE=dibdb -e DB_USER=postgres -e DB_PASSWORD=password -e DB_PORT=5432 \
-#jboss/keycloak:11.0.3 -b=0.0.0.0 -bmanagement=0.0.0.0 -c standalone.xml --debug *:8787
+#-e DB_ADDR=q11p125db -e DB_DATABASE=dibdb -e DB_USER=postgres -e DB_PASSWORD=<set-at-runtime> -e DB_PORT=5432 \
+#jboss/keycloak:11.0.3 -b=0.0.0.0 -bmanagement=127.0.0.1 -c standalone.xml --debug 127.0.0.1:8787
 
 #to use postgres image for psql, pg_restore, pg_dump run with network host so that it can connect to locahost or via ssh tunnel
 #docker run --rm -it --network=host -v /mnt/c/Users/MSingh/Downloads/shared/:/home/dev postgres:13.3-alpine bash

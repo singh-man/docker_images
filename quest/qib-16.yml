@@ -12,23 +12,22 @@ services:
         environment: 
             POSTGRES_DB: dibdb
             POSTGRES_USER: postgres
-            POSTGRES_PASSWORD: password
-            POSTGRES_ROOT_PASSWORD: root_password
+            POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in quest/.env or your shell}"
         volumes: 
             - qib-16:/var/lib/postgresql/data
         ports: 
-            - "5433:5432"
+            - "127.0.0.1:5433:5432"
         networks:
             - qib-16 
 
     qib:
         build: 
             context: ./qib-keycloak-16/server-dist/target/keycloak-server-postgres
-            dockerfile: C:\Users\MSingh\dev\qib-16-Dockerfile
+            dockerfile: ../../../../qib-16-Dockerfile
         # Overrides image cmd
-        # command: ["sh", "-c", "/opt/jboss/keycloak/bin/standalone.sh -b=0.0.0.0 -bmanagement=0.0.0.0 -c standalone.xml --debug *:8787"]
-        # command: ["-b=0.0.0.0", "-bmanagement=0.0.0.0", "-c", "standalone.xml", "--debug", "-Dkeycloak.migration.action=import", "-Dkeycloak.migration.provider=singleFile", "-Dkeycloak.migration.file=/opt/jboss/keycloak/keycloak-exported-data.json" ]
-        # command: ["-b=0.0.0.0", "-bmanagement=0.0.0.0", "-c", "standalone.xml", "--debug", "-Dkeycloak.migration.action=export", "-Dkeycloak.migration.usersExportStrategy=SKIP", "-Dkeycloak.migration.provider=dir", "-Dkeycloak.migration.file=/opt/jboss/" ]
+        # command: ["sh", "-c", "/opt/jboss/keycloak/bin/standalone.sh -b=0.0.0.0 -bmanagement=127.0.0.1 -c standalone.xml"]
+        # command: ["-b=0.0.0.0", "-bmanagement=127.0.0.1", "-c", "standalone.xml", "-Dkeycloak.migration.action=import", "-Dkeycloak.migration.provider=singleFile", "-Dkeycloak.migration.file=/opt/jboss/keycloak/keycloak-exported-data.json" ]
+        # command: ["-b=0.0.0.0", "-bmanagement=127.0.0.1", "-c", "standalone.xml", "-Dkeycloak.migration.action=export", "-Dkeycloak.migration.usersExportStrategy=SKIP", "-Dkeycloak.migration.provider=dir", "-Dkeycloak.migration.file=/opt/jboss/" ]
         image: qib-16-i
         deploy:
             resources:
@@ -37,21 +36,23 @@ services:
         depends_on: 
             - db
         ports:
-            - 443:8443 
-            - 8787:8787 
-            - 9990:9990
-            - 8080:8080
+            - "127.0.0.1:443:8443"
+            - "127.0.0.1:8787:8787"
+            - "127.0.0.1:9990:9990"
+            - "127.0.0.1:8080:8080"
         environment:
             KEYCLOAK_LOGLEVEL: DEBUG
             POSTGRES_PORT_5432_TCP_ADDR: db
             POSTGRES_DATABASE: dibdb 
             POSTGRES_USER: postgres
-            POSTGRES_PASSWORD: password 
+            POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in quest/.env or your shell}"
             POSTGRES_PORT_5432_TCP_PORT: 5432
-            KEYCLOAK_USER: mani
-            KEYCLOAK_PASSWORD: mani
-            DEBUG: "true"
-            DEBUG_PORT: '*:8787'
+            KEYCLOAK_USER: "${KEYCLOAK_USER:?set KEYCLOAK_USER in quest/.env or your shell}"
+            KEYCLOAK_PASSWORD: "${KEYCLOAK_PASSWORD:?set KEYCLOAK_PASSWORD in quest/.env or your shell}"
+            KEYCLOAK_MANAGEMENT_USER: "${KEYCLOAK_MANAGEMENT_USER:-}"
+            KEYCLOAK_MANAGEMENT_PASSWORD: "${KEYCLOAK_MANAGEMENT_PASSWORD:-}"
+            DEBUG: "${KEYCLOAK_DEBUG:-false}"
+            DEBUG_PORT: "${KEYCLOAK_DEBUG_PORT:-127.0.0.1:8787}"
             CBAS_CONFIG: /opt/jboss/keycloak/config/cbas.config # Referred in standalon.xml like files
         volumes: 
             - ~/dev/config:/opt/jboss/keycloak/config
@@ -69,11 +70,11 @@ services:
         volumes: 
             - ~/dev/qib-apps/demo/ms-token/:/usr/share/nginx/html:ro
         ports: 
-            - "8081:80"
+            - "127.0.0.1:8081:80"
 
 
 ## DB setup
-#docker-compose -f ../qib-16.yml run --rm -p 5433:5432 db
+#docker-compose -f ../qib-16.yml run --rm -p 127.0.0.1:5433:5432 db
 #psql -U postgres -h localhost -d dibdb -p 5433
 #pg_dump -Fc -U postgres -h <host> -p 5433 dibdb > a.bak # -Fc is compressed format.
 #pg_restore -h localhost -U postgres -d dibdb -p 5433 dev-6.bak

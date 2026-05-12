@@ -49,8 +49,8 @@ postgres_setUp() {
 }
 
 postgres_start() { 
-    docker-compose -f $qibYAML run --rm -p5433:5432 db
-    # docker-compose -f $qibYAML run --rm -p 5433:5432 -v dev_pgdata_qa:/var/lib/postgresql/data db
+    docker-compose -f $qibYAML run --rm -p 127.0.0.1:5433:5432 db
+    # docker-compose -f $qibYAML run --rm -p 127.0.0.1:5433:5432 -v dev_pgdata_qa:/var/lib/postgresql/data db
 }
 
 qib_cleanContainers() {
@@ -65,7 +65,7 @@ qib_runH2() {
     docker stop $containerName || true && docker rm $containerName || true 
     # docker rmi $imageNameH2 || true
     docker build --rm -t $imageNameH2 $CODE/dibv2/server-dist/target/keycloak-server
-	cmd="docker run -p 8080:8080 --name $containerName \
+	cmd="docker run -p 127.0.0.1:8080:8080 --name $containerName \
 	-v $CODE/dibv2-configuration/beanstalk/dev/config:/opt/jboss/keycloak/config \
 	$imageNameH2"
 	$cmd
